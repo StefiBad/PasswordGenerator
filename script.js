@@ -30,8 +30,29 @@ const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
 const numberChars = '0123456789';
 const symbolChars = '!@#$%^&*()_+~`|}{[]:;?><,./-=';
 
-let passwordHistory = [];
+const HISTORY_STORAGE_KEY = 'passwordGenerator_history_v1';
+
+let passwordHistory = loadHistoryFromStorage();
 let pendingAction = null;
+
+function loadHistoryFromStorage() {
+    try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveHistoryToStorage() {
+    try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(passwordHistory));
+    } catch {
+        // Ignorar si el almacenamiento está lleno o bloqueado
+    }
+}
 
 function toggleTheme() {
     const currentTheme = document.body.getAttribute('data-theme');
@@ -157,6 +178,7 @@ function updateMainStrengthAndMetrics() {
 
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
         passwordHistory.unshift({ password, score: analysis.total });
+        saveHistoryToStorage();
         renderHistory();
         statGenerated.textContent = passwordHistory.length;
     }
@@ -170,7 +192,7 @@ sandboxInput.addEventListener('input', () => {
     
     if (analysis.total === 0) tipsContainer.textContent = "Introduce caracteres en el campo de pruebas para evaluar su fortaleza en tiempo real.";
     else if (analysis.text === 'Excelente') tipsContainer.textContent = "✨ ¡Perfecta! Cumple con todos los estándares criptográficos modernos.";
-    else tipsContainer.textContent = `🔒 Intenta añadir más tipos de caracteres u optimizar la longitud.`;
+    else tipsContainer.textContent = "🔒 Intenta añadir más tipos de caracteres u optimizar la longitud.";
 });
 
 function renderHistory() {
@@ -221,8 +243,9 @@ function closeModal() { globalModal.classList.remove('active'); pendingAction = 
 modalConfirmAction.addEventListener('click', () => { if (pendingAction) pendingAction(); closeModal(); });
 
 function promptDeleteSingle(index) {
-    openModal('¿Eliminar credencial?', 'Esta contraseña será removida permanentemente de la sesión.', () => {
+    openModal('¿Eliminar credencial?', 'Esta contraseña será removida permanentemente del historial.', () => {
         passwordHistory.splice(index, 1); 
+        saveHistoryToStorage();
         renderHistory(); 
         statGenerated.textContent = passwordHistory.length;
     });
@@ -231,6 +254,7 @@ function promptDeleteSingle(index) {
 function promptClearAll() {
     openModal('¿Vaciar todo el historial?', 'Se borrarán de forma irreversible todos los registros acumulados.', () => {
         passwordHistory = []; 
+        saveHistoryToStorage();
         renderHistory(); 
         statGenerated.textContent = 0;
     });
@@ -238,3 +262,6 @@ function promptClearAll() {
 
 generateBtn.addEventListener('click', () => { generatePassword(); setTimeout(updateMainStrengthAndMetrics, 50); });
 copyBtn.addEventListener('click', () => copyDirect(passwordDisplay.textContent, copyBtn));
+
+statGenerated.textContent = passwordHistory.length;
+renderHistory();
