@@ -5,20 +5,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suite de Seguridad y Auditoría de Credenciales</title>
+    <!-- Fuente moderna 'Inter' y hoja de estilos principal -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght=400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
 
+    <!-- Barra superior: botón para alternar entre modo claro y oscuro -->
     <div class="top-control-bar">
         <button class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()">
             <span id="theme-icon">🌙</span> <span id="theme-text">Modo Oscuro</span>
         </button>
     </div>
 
+    <!-- Contenedor principal en cuadrícula de tres columnas -->
     <div class="dashboard-container" id="main-dashboard">
         
+        <!-- COLUMNA IZQUIERDA: Desglose de la puntuación de la última clave generada -->
         <div class="side-panel">
             <h3>Auditoría de Métricas</h3>
             <div id="audit-list">
@@ -28,18 +32,21 @@
                 <div class="audit-item"><span>Clasificación:</span><span class="audit-val" id="audit-classification">Ninguna</span></div>
             </div>
 
+            <!-- Resumen numérico: total de claves guardadas y porcentaje de la última -->
             <div class="stat-grid">
                 <div class="stat-box"><div class="stat-num" id="stat-generated">0</div><div class="stat-lbl">Generadas</div></div>
                 <div class="stat-box"><div class="stat-num" id="stat-current-strength">0%</div><div class="stat-lbl">Fuerza</div></div>
             </div>
         </div>
 
+        <!-- COLUMNA CENTRAL: Tarjeta con pestañas para Generador e Historial -->
         <div class="card">
             <div class="tabs-nav">
                 <button class="tab-btn active" onclick="switchTab('generator-tab')">Generador</button>
                 <button class="tab-btn" onclick="switchTab('history-tab')">Historial</button>
             </div>
 
+            <!-- Pestaña 1: Configuración y generación de contraseñas -->
             <div id="generator-tab" class="tab-content active">
                 <h2>Generación de Claves Seguras</h2>
                 <div class="result-container">
@@ -59,6 +66,7 @@
                 <button id="generate-btn" class="btn-large">Generar credencial</button>
             </div>
 
+            <!-- Pestaña 2: Lista de contraseñas guardadas y botón para vaciar -->
             <div id="history-tab" class="tab-content">
                 <div class="history-header">
                     <h2>Historial de Registros</h2>
@@ -70,6 +78,7 @@
             </div>
         </div>
 
+        <!-- COLUMNA DERECHA: Entorno de pruebas manual y consejos en tiempo real -->
         <div class="side-panel">
             <h3>Probador Manual (Sandbox)</h3>
             <input type="text" id="sandbox-input" class="sandbox-input" placeholder="Escribe una contraseña...">
@@ -84,6 +93,7 @@
         </div>
     </div>
 
+    <!-- Modal global reutilizable para confirmar eliminaciones -->
     <div class="modal-overlay" id="global-modal">
         <div class="modal-box">
             <h3 id="modal-title">Confirmación</h3>
@@ -96,6 +106,7 @@
         </div>
     </div>
 
+    <!-- Lógica de la aplicación -->
     <script src="script.js"></script>
 </body>
 

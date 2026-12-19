@@ -1,3 +1,4 @@
+// Referencias a los elementos del generador e historial
 const passwordDisplay = document.getElementById('password-display');
 const copyBtn = document.getElementById('copy-btn');
 const generateBtn = document.getElementById('generate-btn');
@@ -9,6 +10,7 @@ const symbolsCheck = document.getElementById('symbols');
 const historyContainer = document.getElementById('history-container');
 const clearHistoryBtn = document.getElementById('clear-history-btn');
 
+// Referencias a métricas y Sandbox
 const auditLen = document.getElementById('audit-len');
 const auditDiv = document.getElementById('audit-div');
 const auditHomo = document.getElementById('audit-homo');
@@ -19,22 +21,27 @@ const sandboxInput = document.getElementById('sandbox-input');
 const sandboxBar = document.getElementById('sandbox-bar');
 const tipsContainer = document.getElementById('tips-container');
 
+// Referencias al modal de confirmación
 const globalModal = document.getElementById('global-modal');
 const modalTitle = document.getElementById('modal-title');
 const modalDesc = document.getElementById('modal-desc');
 const modalCustomContent = document.getElementById('modal-custom-content');
 const modalConfirmAction = document.getElementById('modal-confirm-action');
 
+// Conjuntos de caracteres disponibles
 const uppercaseChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
 const numberChars = '0123456789';
 const symbolChars = '!@#$%^&*()_+~`|}{[]:;?><,./-=';
 
+// Clave de almacenamiento local para conservar el historial entre recargas
 const HISTORY_STORAGE_KEY = 'passwordGenerator_history_v1';
 
+// Estado inicial: recupera el historial guardado en localStorage
 let passwordHistory = loadHistoryFromStorage();
 let pendingAction = null;
 
+// Lee y valida el historial desde localStorage
 function loadHistoryFromStorage() {
     try {
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -46,6 +53,7 @@ function loadHistoryFromStorage() {
     }
 }
 
+// Guarda el array actual de contraseñas en localStorage
 function saveHistoryToStorage() {
     try {
         localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(passwordHistory));
@@ -54,6 +62,7 @@ function saveHistoryToStorage() {
     }
 }
 
+// Alterna entre modo oscuro y modo claro cambiando el atributo data-theme
 function toggleTheme() {
     const currentTheme = document.body.getAttribute('data-theme');
     const themeIcon = document.getElementById('theme-icon');
@@ -70,6 +79,7 @@ function toggleTheme() {
     }
 }
 
+// Cambia la pestaña visible (Generador / Historial)
 function switchTab(tabId) {
     document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -77,6 +87,7 @@ function switchTab(tabId) {
     if (event) event.target.classList.add('active');
 }
 
+// Genera una contraseña aleatoria según la longitud y casillas marcadas
 function generatePassword() {
     let length = parseInt(lengthInput.value);
     if (isNaN(length) || length < 8) { length = 8; lengthInput.value = 8; }
@@ -99,6 +110,7 @@ function generatePassword() {
     passwordDisplay.textContent = password;
 }
 
+// Evalúa la seguridad (longitud, diversidad, mezcla homogénea y secuencias comunes)
 function analyzePasswordExtended(password) {
     const length = password.length;
     if (length === 0) return { total: 0, lenScore: 0, divScore: 0, homoScore: 0, text: 'Vacía', colorClass: 'danger', hexColor: '#ef4444' };
@@ -107,11 +119,13 @@ function analyzePasswordExtended(password) {
     const commonSequences = ['1234', 'abcd', 'qwerty', 'asdf', 'zxcv', 'password', 'contraseña'];
     let hasPatternRisk = commonSequences.some(seq => lowerPassword.includes(seq)) || /(.)\1\1\1/.test(lowerPassword);
 
+    // Longitud: hasta 40 pts
     let lenScore = 0;
     if (length >= 8 && length <= 11) lenScore = 15;
     else if (length >= 12 && length <= 15) lenScore = 30;
     else if (length > 15) lenScore = 40;
 
+    // Diversidad de tipos de caracteres: hasta 40 pts
     let hasUpper = /[A-Z]/.test(password);
     let hasLower = /[a-z]/.test(password);
     let hasNum = /[0-9]/.test(password);
@@ -124,6 +138,7 @@ function analyzePasswordExtended(password) {
     else if (typesCount === 3) divScore = 32;
     else if (typesCount === 4) divScore = 40;
 
+    // Mezcla homogénea entre primera y segunda mitad: hasta 20 pts
     const halfIndex = Math.ceil(length / 2);
     const firstHalf = password.substring(0, halfIndex);
     const secondHalf = password.substring(halfIndex);
@@ -135,10 +150,12 @@ function analyzePasswordExtended(password) {
     if (length >= 10 && firstHalfTypes >= 2 && secondHalfTypes >= 2) homoScore = 20;
     else if (length >= 8 && (firstHalfTypes >= 1 && secondHalfTypes >= 1) && typesCount >= 2) homoScore = 10;
 
+    // Penalización si detecta patrones predecibles o repeticiones
     let total = lenScore + divScore + homoScore;
     if (hasPatternRisk) total = Math.max(total - 35, 10);
     total = Math.min(total, 100);
 
+    // Clasificación textual y color asociado
     let text = 'Insegura'; let colorClass = 'danger'; let hexColor = '#ef4444';
     if (total >= 35 && total <= 55) { text = 'Débil'; colorClass = 'warn'; hexColor = '#f59e0b'; }
     else if (total > 55 && total <= 78) { text = 'Buena'; colorClass = 'warn'; hexColor = '#eab308'; }
@@ -147,6 +164,7 @@ function analyzePasswordExtended(password) {
     return { total, lenScore, divScore, homoScore, text, colorClass, hexColor };
 }
 
+// Crea e inserta la barra de fortaleza degradada debajo del visor principal
 const resultContainer = document.querySelector('.result-container');
 const strengthContainer = document.createElement('div');
 strengthContainer.className = 'strength-container';
@@ -155,9 +173,11 @@ strengthBar.className = 'strength-bar-gradient';
 strengthContainer.appendChild(strengthBar);
 resultContainer.parentNode.insertBefore(strengthContainer, resultContainer.nextSibling);
 
+// Actualiza barra central, panel de auditoría, fuerza e historial
 function updateMainStrengthAndMetrics() {
     const password = passwordDisplay.textContent;
     
+    // Resetea los valores si no hay una contraseña válida generada
     if (password === 'Haz clic en Generar' || password === 'Selecciona una opción' || password === '') {
         strengthBar.style.width = '0%';
         auditLen.textContent = '0 pts'; auditDiv.textContent = '0 pts'; auditHomo.textContent = '0 pts';
@@ -176,6 +196,7 @@ function updateMainStrengthAndMetrics() {
     auditClassification.className = `audit-val ${analysis.colorClass}`;
     statCurrentStrength.textContent = `${analysis.total}%`;
 
+    // Añade la clave al historial y persiste en localStorage si es nueva
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
         passwordHistory.unshift({ password, score: analysis.total });
         saveHistoryToStorage();
@@ -184,6 +205,7 @@ function updateMainStrengthAndMetrics() {
     }
 }
 
+// Evalúa en tiempo real lo escrito en el Sandbox (barra sólida + recomendación)
 sandboxInput.addEventListener('input', () => {
     const currentVal = sandboxInput.value;
     const analysis = analyzePasswordExtended(currentVal);
@@ -195,6 +217,7 @@ sandboxInput.addEventListener('input', () => {
     else tipsContainer.textContent = "🔒 Intenta añadir más tipos de caracteres u optimizar la longitud.";
 });
 
+// Dibuja la lista de contraseñas guardadas en la pestaña Historial
 function renderHistory() {
     if (passwordHistory.length === 0) {
         historyContainer.innerHTML = '<div class="empty-history">No se han generado credenciales en esta sesión.</div>';
@@ -223,6 +246,7 @@ function renderHistory() {
     });
 }
 
+// Copia texto al portapapeles y muestra un breve feedback visual
 function copyDirect(text, btn) {
     navigator.clipboard.writeText(text).then(() => {
         const icon = btn.textContent; btn.textContent = '✅';
@@ -230,6 +254,7 @@ function copyDirect(text, btn) {
     });
 }
 
+// Funciones de apertura y cierre del modal de confirmación
 function openModal(title, description, onConfirm) {
     modalTitle.textContent = title; 
     modalDesc.textContent = description;
@@ -242,6 +267,7 @@ function openModal(title, description, onConfirm) {
 function closeModal() { globalModal.classList.remove('active'); pendingAction = null; }
 modalConfirmAction.addEventListener('click', () => { if (pendingAction) pendingAction(); closeModal(); });
 
+// Pide confirmación para borrar un registro concreto y actualiza localStorage
 function promptDeleteSingle(index) {
     openModal('¿Eliminar credencial?', 'Esta contraseña será removida permanentemente del historial.', () => {
         passwordHistory.splice(index, 1); 
@@ -251,6 +277,7 @@ function promptDeleteSingle(index) {
     });
 }
 
+// Pide confirmación para vaciar todo el historial y limpia localStorage
 function promptClearAll() {
     openModal('¿Vaciar todo el historial?', 'Se borrarán de forma irreversible todos los registros acumulados.', () => {
         passwordHistory = []; 
@@ -260,8 +287,10 @@ function promptClearAll() {
     });
 }
 
+// Eventos principales de los botones Generar y Copiar
 generateBtn.addEventListener('click', () => { generatePassword(); setTimeout(updateMainStrengthAndMetrics, 50); });
 copyBtn.addEventListener('click', () => copyDirect(passwordDisplay.textContent, copyBtn));
 
+// Inicializa contador e historial en pantalla al cargar la página
 statGenerated.textContent = passwordHistory.length;
 renderHistory();
