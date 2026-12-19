@@ -19,6 +19,3 @@ git clone https://github.com/StefiBad/PasswordGenerator
 cd PasswordGenerator
 # Abre index.html en tu navegador preferido (Chrome, Firefox, Edge...)
 ```
-
-## Extra
-* Actualmente, el historial se borra al cerrar el programa.
