@@ -57,6 +57,7 @@ body {
     z-index: 100;
 }
 
+.lang-toggle-btn,
 .theme-toggle-btn {
     background-color: var(--bg-panel);
     border: 1px solid var(--border-color);
@@ -70,8 +71,10 @@ body {
     align-items: center;
     gap: 8px;
     box-shadow: 0 4px 12px var(--shadow-card);
+    white-space: nowrap;
 }
 
+.lang-toggle-btn:hover,
 .theme-toggle-btn:hover {
     transform: translateY(-1px);
     border-color: #0284c7;
@@ -206,6 +209,7 @@ h2 {
     appearance: none;
     width: 18px;
     height: 18px;
+    flex-shrink: 0;
     cursor: pointer;
     border: 1px solid var(--border-input);
     border-radius: 4px;
@@ -276,11 +280,31 @@ h2 {
 .clear-all-btn { background: none; border: 1px solid #ef4444; color: #ef4444; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
 .clear-all-btn:hover { background-color: rgba(239, 68, 68, 0.1); }
 .history-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.history-item { background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.history-item {
+    background-color: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
 .history-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .history-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.status-dot { width: 8px; height: 8px; border-radius: 50%; }
-.pwd-text { font-family: 'SF Mono', monospace; font-size: 0.95rem; line-height: 1.5; padding: 2px 0; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.pwd-text {
+    font-family: 'SF Mono', Consolas, monospace;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    padding: 2px 0;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    font-variant-ligatures: none;
+}
 .empty-history { text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 40px 0; }
 
 /* Métricas de auditoría y colores de estado */

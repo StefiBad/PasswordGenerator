@@ -34,13 +34,230 @@ const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
 const numberChars = '0123456789';
 const symbolChars = '!@#$%^&*()_+~`|}{[]:;?><,./-=';
 
-// Claves de almacenamiento local para historial y preferencias del generador
+// Claves de almacenamiento local
 const HISTORY_STORAGE_KEY = 'passwordGenerator_history_v1';
 const SETTINGS_STORAGE_KEY = 'passwordGenerator_settings_v1';
+const LANG_STORAGE_KEY = 'passwordGenerator_lang_v1';
 
-// Estado inicial: recupera el historial guardado en localStorage
+// Diccionario ES / EN
+const TRANSLATIONS = {
+    es: {
+        pageTitle: 'Suite de Seguridad y Auditoría de Credenciales',
+        langFlag: '🇪🇸',
+        langCode: 'ES',
+        themeDark: 'Modo Oscuro',
+        themeLight: 'Modo Claro',
+        auditTitle: 'Auditoría de Métricas',
+        auditLength: 'Longitud (L):',
+        auditDiversity: 'Diversidad tipos:',
+        auditHomogeneity: 'Mezcla Homogénea:',
+        auditClassification: 'Clasificación:',
+        classificationNone: 'Ninguna',
+        classificationEmpty: 'Vacía',
+        classificationInsecure: 'Insegura',
+        classificationWeak: 'Débil',
+        classificationGood: 'Buena',
+        classificationExcellent: 'Excelente',
+        ptsSuffix: 'pts',
+        statGenerated: 'Generadas',
+        statStrength: 'Fuerza',
+        tabGenerator: 'Generador',
+        tabHistory: 'Historial',
+        generatorHeading: 'Generación de Claves Seguras',
+        clickToGenerate: 'Haz clic en Generar',
+        selectOption: 'Selecciona una opción',
+        copyTitle: 'Copiar al portapapeles',
+        copyItemTitle: 'Copiar',
+        deleteItemTitle: 'Eliminar',
+        lengthLabel: 'Longitud de caracteres (8-30):',
+        optUppercase: 'Permitir letras mayúsculas (A-Z)',
+        optLowercase: 'Permitir letras minúsculas (a-z)',
+        optNumbers: 'Permitir caracteres numéricos (0-9)',
+        optSymbols: 'Permitir símbolos especiales (!@#$)',
+        generateBtn: 'Generar contraseña',
+        historyHeading: 'Historial de Registros',
+        clearAllBtn: 'Vaciar todo',
+        emptyHistory: 'No se han generado credenciales en esta sesión.',
+        sandboxTitle: 'Probador Manual (Sandbox)',
+        sandboxPlaceholder: 'Escribe una contraseña...',
+        tipsTitle: 'Recomendación',
+        tipsDefault: 'Introduce caracteres en el campo de pruebas para evaluar su fortaleza en tiempo real.',
+        tipsExcellent: '✨ ¡Perfecta! Cumple con todos los estándares criptográficos modernos.',
+        tipsImprove: '🔒 Intenta añadir más tipos de caracteres u optimizar la longitud.',
+        modalConfirmTitle: 'Confirmación',
+        modalClose: 'Cerrar',
+        modalConfirm: 'Confirmar',
+        deleteSingleTitle: '¿Eliminar credencial?',
+        deleteSingleDesc: 'Esta contraseña será removida permanentemente del historial.',
+        clearAllTitle: '¿Vaciar todo el historial?',
+        clearAllDesc: 'Se borrarán de forma irreversible todos los registros acumulados.'
+    },
+    en: {
+        pageTitle: 'Security & Credential Audit Suite',
+        langFlag: '🇬🇧',
+        langCode: 'EN',
+        themeDark: 'Dark Mode',
+        themeLight: 'Light Mode',
+        auditTitle: 'Metrics Audit',
+        auditLength: 'Length (L):',
+        auditDiversity: 'Char diversity:',
+        auditHomogeneity: 'Even Mix:',
+        auditClassification: 'Rating:',
+        classificationNone: 'None',
+        classificationEmpty: 'Empty',
+        classificationInsecure: 'Insecure',
+        classificationWeak: 'Weak',
+        classificationGood: 'Good',
+        classificationExcellent: 'Excellent',
+        ptsSuffix: 'pts',
+        statGenerated: 'Generated',
+        statStrength: 'Strength',
+        tabGenerator: 'Generator',
+        tabHistory: 'History',
+        generatorHeading: 'Secure Password Generation',
+        clickToGenerate: 'Click Generate',
+        selectOption: 'Select an option',
+        copyTitle: 'Copy to clipboard',
+        copyItemTitle: 'Copy',
+        deleteItemTitle: 'Delete',
+        lengthLabel: 'Character length (8-30):',
+        optUppercase: 'Allow uppercase letters (A-Z)',
+        optLowercase: 'Allow lowercase letters (a-z)',
+        optNumbers: 'Allow numeric characters (0-9)',
+        optSymbols: 'Allow special symbols (!@#$)',
+        generateBtn: 'Generate password',
+        historyHeading: 'Record History',
+        clearAllBtn: 'Clear all',
+        emptyHistory: 'No credentials have been generated in this session.',
+        sandboxTitle: 'Manual Tester (Sandbox)',
+        sandboxPlaceholder: 'Type a password...',
+        tipsTitle: 'Recommendation',
+        tipsDefault: 'Type characters in the test field to evaluate its strength in real time.',
+        tipsExcellent: '✨ Perfect! Meets modern cryptographic standards.',
+        tipsImprove: '🔒 Try adding more character types or optimizing length.',
+        modalConfirmTitle: 'Confirmation',
+        modalClose: 'Close',
+        modalConfirm: 'Confirm',
+        deleteSingleTitle: 'Delete credential?',
+        deleteSingleDesc: 'This password will be permanently removed from history.',
+        clearAllTitle: 'Clear entire history?',
+        clearAllDesc: 'All stored records will be permanently deleted.'
+    }
+};
+
+let currentLang = loadLanguageFromStorage();
+let lastGeneratedAnalysis = null;
 let passwordHistory = loadHistoryFromStorage();
 let pendingAction = null;
+
+function loadLanguageFromStorage() {
+    try {
+        const saved = localStorage.getItem(LANG_STORAGE_KEY);
+        return saved === 'en' ? 'en' : 'es';
+    } catch {
+        return 'es';
+    }
+}
+
+function saveLanguageToStorage(lang) {
+    try {
+        localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+        // Ignorar si el almacenamiento está lleno o bloqueado
+    }
+}
+
+function getClassificationLabel(key, lang = currentLang) {
+    const dict = TRANSLATIONS[lang];
+    const map = {
+        none: dict.classificationNone,
+        empty: dict.classificationEmpty,
+        danger: dict.classificationInsecure,
+        warn: dict.classificationWeak,
+        good: dict.classificationGood,
+        success: dict.classificationExcellent
+    };
+    return map[key] || dict.classificationNone;
+}
+
+function updateThemeButtonLabel() {
+    const isLight = document.body.getAttribute('data-theme') === 'light';
+    const themeIcon = document.getElementById('theme-icon');
+    const themeText = document.getElementById('theme-text');
+    const dict = TRANSLATIONS[currentLang];
+
+    if (isLight) {
+        themeIcon.textContent = '☀️';
+        themeText.textContent = dict.themeLight;
+    } else {
+        themeIcon.textContent = '🌙';
+        themeText.textContent = dict.themeDark;
+    }
+}
+
+function updateSandboxFeedback() {
+    const currentVal = sandboxInput.value;
+    const analysis = analyzePasswordExtended(currentVal);
+    const dict = TRANSLATIONS[currentLang];
+
+    sandboxBar.style.width = analysis.total + '%';
+    sandboxBar.style.backgroundColor = analysis.hexColor;
+
+    if (analysis.total === 0) tipsContainer.textContent = dict.tipsDefault;
+    else if (analysis.ratingKey === 'success') tipsContainer.textContent = dict.tipsExcellent;
+    else tipsContainer.textContent = dict.tipsImprove;
+}
+
+function applyLanguage() {
+    const dict = TRANSLATIONS[currentLang];
+    document.documentElement.lang = currentLang;
+    document.title = dict.pageTitle;
+
+    document.getElementById('lang-flag').textContent = dict.langFlag;
+    document.getElementById('lang-text').textContent = dict.langCode;
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key] !== undefined) el.textContent = dict[key];
+    });
+
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (dict[key] !== undefined) el.placeholder = dict[key];
+    });
+
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        if (dict[key] !== undefined) el.title = dict[key];
+    });
+
+    updateThemeButtonLabel();
+
+    if (passwordDisplay.dataset.state === 'empty') {
+        passwordDisplay.textContent = dict.selectOption;
+    } else if (passwordDisplay.dataset.state === 'initial') {
+        passwordDisplay.textContent = dict.clickToGenerate;
+    }
+
+    if (lastGeneratedAnalysis) {
+        auditLen.textContent = `${lastGeneratedAnalysis.lenScore} ${dict.ptsSuffix}`;
+        auditDiv.textContent = `${lastGeneratedAnalysis.divScore} ${dict.ptsSuffix}`;
+        auditHomo.textContent = `${lastGeneratedAnalysis.homoScore} ${dict.ptsSuffix}`;
+        auditClassification.textContent = getClassificationLabel(lastGeneratedAnalysis.ratingKey);
+        auditClassification.className = `audit-val ${lastGeneratedAnalysis.colorClass}`;
+    } else {
+        auditClassification.textContent = dict.classificationNone;
+    }
+
+    updateSandboxFeedback();
+    renderHistory();
+}
+
+function toggleLanguage() {
+    currentLang = currentLang === 'es' ? 'en' : 'es';
+    saveLanguageToStorage(currentLang);
+    applyLanguage();
+}
 
 // Lee y valida el historial desde localStorage
 function loadHistoryFromStorage() {
@@ -108,18 +325,12 @@ function saveSettingsToStorage() {
 // Alterna entre modo oscuro y modo claro cambiando el atributo data-theme
 function toggleTheme() {
     const currentTheme = document.body.getAttribute('data-theme');
-    const themeIcon = document.getElementById('theme-icon');
-    const themeText = document.getElementById('theme-text');
-
     if (currentTheme === 'light') {
         document.body.removeAttribute('data-theme');
-        themeIcon.textContent = '🌙';
-        themeText.textContent = 'Modo Oscuro';
     } else {
         document.body.setAttribute('data-theme', 'light');
-        themeIcon.textContent = '☀️';
-        themeText.textContent = 'Modo Claro';
     }
+    updateThemeButtonLabel();
 }
 
 // Cambia la pestaña visible (Generador / Historial)
@@ -127,11 +338,12 @@ function switchTab(tabId) {
     document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
-    if (event) event.target.classList.add('active');
+    if (typeof event !== 'undefined' && event && event.target) event.target.classList.add('active');
 }
 
 // Genera una contraseña aleatoria según la longitud y casillas marcadas
 function generatePassword() {
+    const dict = TRANSLATIONS[currentLang];
     const length = normalizeLength(lengthInput.value);
     lengthInput.value = length;
 
@@ -143,67 +355,71 @@ function generatePassword() {
     if (numbersCheck.checked) allowedChars += numberChars;
     if (symbolsCheck.checked) allowedChars += symbolChars;
 
-    if (allowedChars === '') { passwordDisplay.textContent = 'Selecciona una opción'; return; }
+    if (allowedChars === '') {
+        passwordDisplay.dataset.state = 'empty';
+        passwordDisplay.textContent = dict.selectOption;
+        return;
+    }
 
     for (let i = 0; i < length; i++) {
         const randomIndex = Math.floor(Math.random() * allowedChars.length);
         password += allowedChars[randomIndex];
     }
+    passwordDisplay.dataset.state = 'generated';
     passwordDisplay.textContent = password;
 }
 
 // Evalúa la seguridad (longitud, diversidad, mezcla homogénea y secuencias comunes)
 function analyzePasswordExtended(password) {
     const length = password.length;
-    if (length === 0) return { total: 0, lenScore: 0, divScore: 0, homoScore: 0, text: 'Vacía', colorClass: 'danger', hexColor: '#ef4444' };
+    if (length === 0) {
+        return { total: 0, lenScore: 0, divScore: 0, homoScore: 0, ratingKey: 'empty', colorClass: 'danger', hexColor: '#ef4444' };
+    }
 
     const lowerPassword = password.toLowerCase();
     const commonSequences = ['1234', 'abcd', 'qwerty', 'asdf', 'zxcv', 'password', 'contraseña'];
-    let hasPatternRisk = commonSequences.some(seq => lowerPassword.includes(seq)) || /(.)\1\1\1/.test(lowerPassword);
+    const hasPatternRisk = commonSequences.some(seq => lowerPassword.includes(seq)) || /(.)\1\1\1/.test(lowerPassword);
 
-    // Longitud: hasta 40 pts
     let lenScore = 0;
     if (length >= 8 && length <= 11) lenScore = 15;
     else if (length >= 12 && length <= 15) lenScore = 30;
     else if (length > 15) lenScore = 40;
 
-    // Diversidad de tipos de caracteres: hasta 40 pts
-    let hasUpper = /[A-Z]/.test(password);
-    let hasLower = /[a-z]/.test(password);
-    let hasNum = /[0-9]/.test(password);
-    let hasSym = /[^A-Za-z0-9]/.test(password);
-    
-    let typesCount = [hasUpper, hasLower, hasNum, hasSym].filter(Boolean).length;
+    const hasUpper = /[A-Z]/.test(password);
+    const hasLower = /[a-z]/.test(password);
+    const hasNum = /[0-9]/.test(password);
+    const hasSym = /[^A-Za-z0-9]/.test(password);
+
+    const typesCount = [hasUpper, hasLower, hasNum, hasSym].filter(Boolean).length;
     let divScore = 0;
     if (typesCount === 1) divScore = 10;
     else if (typesCount === 2) divScore = 20;
     else if (typesCount === 3) divScore = 32;
     else if (typesCount === 4) divScore = 40;
 
-    // Mezcla homogénea entre primera y segunda mitad: hasta 20 pts
     const halfIndex = Math.ceil(length / 2);
     const firstHalf = password.substring(0, halfIndex);
     const secondHalf = password.substring(halfIndex);
 
-    let firstHalfTypes = [/[A-Z]/.test(firstHalf), /[a-z]/.test(firstHalf), /[0-9]/.test(firstHalf), /[^A-Za-z0-9]/.test(firstHalf)].filter(Boolean).length;
-    let secondHalfTypes = [/[A-Z]/.test(secondHalf), /[a-z]/.test(secondHalf), /[0-9]/.test(secondHalf), /[^A-Za-z0-9]/.test(secondHalf)].filter(Boolean).length;
+    const firstHalfTypes = [/[A-Z]/.test(firstHalf), /[a-z]/.test(firstHalf), /[0-9]/.test(firstHalf), /[^A-Za-z0-9]/.test(firstHalf)].filter(Boolean).length;
+    const secondHalfTypes = [/[A-Z]/.test(secondHalf), /[a-z]/.test(secondHalf), /[0-9]/.test(secondHalf), /[^A-Za-z0-9]/.test(secondHalf)].filter(Boolean).length;
 
     let homoScore = 0;
     if (length >= 10 && firstHalfTypes >= 2 && secondHalfTypes >= 2) homoScore = 20;
     else if (length >= 8 && (firstHalfTypes >= 1 && secondHalfTypes >= 1) && typesCount >= 2) homoScore = 10;
 
-    // Penalización si detecta patrones predecibles o repeticiones
     let total = lenScore + divScore + homoScore;
     if (hasPatternRisk) total = Math.max(total - 35, 10);
     total = Math.min(total, 100);
 
-    // Clasificación textual y color asociado
-    let text = 'Insegura'; let colorClass = 'danger'; let hexColor = '#ef4444';
-    if (total >= 35 && total <= 55) { text = 'Débil'; colorClass = 'warn'; hexColor = '#f59e0b'; }
-    else if (total > 55 && total <= 78) { text = 'Buena'; colorClass = 'warn'; hexColor = '#eab308'; }
-    else if (total > 78) { text = 'Excelente'; colorClass = 'success'; hexColor = '#10b981'; }
+    let ratingKey = 'danger';
+    let colorClass = 'danger';
+    let hexColor = '#ef4444';
+    if (total >= 35 && total <= 55) { ratingKey = 'warn'; colorClass = 'warn'; hexColor = '#f59e0b'; }
+    else if (total > 55 && total <= 78) { ratingKey = 'good'; colorClass = 'warn'; hexColor = '#eab308'; }
+    else if (total > 78) { ratingKey = 'success'; colorClass = 'success'; hexColor = '#10b981'; }
 
-    return { total, lenScore, divScore, homoScore, text, colorClass, hexColor };
+    return { total, lenScore, divScore, homoScore, ratingKey, colorClass, hexColor };
 }
 
 // Crea e inserta la barra de fortaleza degradada debajo del visor principal
@@ -217,28 +433,33 @@ resultContainer.parentNode.insertBefore(strengthContainer, resultContainer.nextS
 
 // Actualiza barra central, panel de auditoría, fuerza e historial
 function updateMainStrengthAndMetrics() {
+    const dict = TRANSLATIONS[currentLang];
+    const state = passwordDisplay.dataset.state || 'initial';
     const password = passwordDisplay.textContent;
-    
-    // Resetea los valores si no hay una contraseña válida generada
-    if (password === 'Haz clic en Generar' || password === 'Selecciona una opción' || password === '') {
+
+    if (state !== 'generated' || password === '') {
+        lastGeneratedAnalysis = null;
         strengthBar.style.width = '0%';
-        auditLen.textContent = '0 pts'; auditDiv.textContent = '0 pts'; auditHomo.textContent = '0 pts';
-        auditClassification.textContent = 'Ninguna'; auditClassification.className = 'audit-val';
+        auditLen.textContent = `0 ${dict.ptsSuffix}`;
+        auditDiv.textContent = `0 ${dict.ptsSuffix}`;
+        auditHomo.textContent = `0 ${dict.ptsSuffix}`;
+        auditClassification.textContent = dict.classificationNone;
+        auditClassification.className = 'audit-val';
         statCurrentStrength.textContent = '0%';
         return;
     }
 
     const analysis = analyzePasswordExtended(password);
+    lastGeneratedAnalysis = analysis;
     strengthBar.style.width = analysis.total + '%';
 
-    auditLen.textContent = `${analysis.lenScore} pts`;
-    auditDiv.textContent = `${analysis.divScore} pts`;
-    auditHomo.textContent = `${analysis.homoScore} pts`;
-    auditClassification.textContent = analysis.text;
+    auditLen.textContent = `${analysis.lenScore} ${dict.ptsSuffix}`;
+    auditDiv.textContent = `${analysis.divScore} ${dict.ptsSuffix}`;
+    auditHomo.textContent = `${analysis.homoScore} ${dict.ptsSuffix}`;
+    auditClassification.textContent = getClassificationLabel(analysis.ratingKey);
     auditClassification.className = `audit-val ${analysis.colorClass}`;
     statCurrentStrength.textContent = `${analysis.total}%`;
 
-    // Añade la clave al historial y persiste en localStorage si es nueva
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
         passwordHistory.unshift({ password, score: analysis.total });
         saveHistoryToStorage();
@@ -247,22 +468,14 @@ function updateMainStrengthAndMetrics() {
     }
 }
 
-// Evalúa en tiempo real lo escrito en el Sandbox (barra sólida + recomendación)
-sandboxInput.addEventListener('input', () => {
-    const currentVal = sandboxInput.value;
-    const analysis = analyzePasswordExtended(currentVal);
-    sandboxBar.style.width = analysis.total + '%';
-    sandboxBar.style.backgroundColor = analysis.hexColor;
-    
-    if (analysis.total === 0) tipsContainer.textContent = "Introduce caracteres en el campo de pruebas para evaluar su fortaleza en tiempo real.";
-    else if (analysis.text === 'Excelente') tipsContainer.textContent = "✨ ¡Perfecta! Cumple con todos los estándares criptográficos modernos.";
-    else tipsContainer.textContent = "🔒 Intenta añadir más tipos de caracteres u optimizar la longitud.";
-});
+sandboxInput.addEventListener('input', updateSandboxFeedback);
 
 // Dibuja la lista de contraseñas guardadas en la pestaña Historial
 function renderHistory() {
+    const dict = TRANSLATIONS[currentLang];
+
     if (passwordHistory.length === 0) {
-        historyContainer.innerHTML = '<div class="empty-history">No se han generado credenciales en esta sesión.</div>';
+        historyContainer.innerHTML = `<div class="empty-history">${dict.emptyHistory}</div>`;
         clearHistoryBtn.style.display = 'none';
         return;
     }
@@ -286,7 +499,7 @@ function renderHistory() {
 
         const pwdText = document.createElement('span');
         pwdText.className = 'pwd-text';
-        pwdText.textContent = item.password; // Seguro ante <, >, " y '
+        pwdText.textContent = item.password;
         pwdText.title = item.password;
 
         info.append(dot, pwdText);
@@ -297,7 +510,7 @@ function renderHistory() {
         const copyActionBtn = document.createElement('button');
         copyActionBtn.className = 'icon-btn';
         copyActionBtn.textContent = '📋';
-        copyActionBtn.title = 'Copiar';
+        copyActionBtn.title = dict.copyItemTitle;
         copyActionBtn.addEventListener('click', () => {
             copyDirect(passwordHistory[index].password, copyActionBtn);
         });
@@ -305,7 +518,7 @@ function renderHistory() {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'icon-btn';
         deleteBtn.textContent = '🗑️';
-        deleteBtn.title = 'Eliminar';
+        deleteBtn.title = dict.deleteItemTitle;
         deleteBtn.style.filter = 'grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4)';
         deleteBtn.addEventListener('click', () => promptDeleteSingle(index));
 
@@ -318,40 +531,50 @@ function renderHistory() {
 // Copia texto al portapapeles y muestra un breve feedback visual
 function copyDirect(text, btn) {
     navigator.clipboard.writeText(text).then(() => {
-        const icon = btn.textContent; btn.textContent = '✅';
+        const icon = btn.textContent;
+        btn.textContent = '✅';
         setTimeout(() => { btn.textContent = icon; }, 1500);
     });
 }
 
 // Funciones de apertura y cierre del modal de confirmación
 function openModal(title, description, onConfirm) {
-    modalTitle.textContent = title; 
+    modalTitle.textContent = title;
     modalDesc.textContent = description;
-    modalCustomContent.innerHTML = "";
+    modalCustomContent.innerHTML = '';
     modalConfirmAction.style.display = 'inline-block';
-    globalModal.classList.add('active'); 
+    globalModal.classList.add('active');
     pendingAction = onConfirm;
 }
 
-function closeModal() { globalModal.classList.remove('active'); pendingAction = null; }
-modalConfirmAction.addEventListener('click', () => { if (pendingAction) pendingAction(); closeModal(); });
+function closeModal() {
+    globalModal.classList.remove('active');
+    pendingAction = null;
+}
+
+modalConfirmAction.addEventListener('click', () => {
+    if (pendingAction) pendingAction();
+    closeModal();
+});
 
 // Pide confirmación para borrar un registro concreto y actualiza localStorage
 function promptDeleteSingle(index) {
-    openModal('¿Eliminar credencial?', 'Esta contraseña será removida permanentemente del historial.', () => {
-        passwordHistory.splice(index, 1); 
+    const dict = TRANSLATIONS[currentLang];
+    openModal(dict.deleteSingleTitle, dict.deleteSingleDesc, () => {
+        passwordHistory.splice(index, 1);
         saveHistoryToStorage();
-        renderHistory(); 
+        renderHistory();
         statGenerated.textContent = passwordHistory.length;
     });
 }
 
 // Pide confirmación para vaciar todo el historial y limpia localStorage
 function promptClearAll() {
-    openModal('¿Vaciar todo el historial?', 'Se borrarán de forma irreversible todos los registros acumulados.', () => {
-        passwordHistory = []; 
+    const dict = TRANSLATIONS[currentLang];
+    openModal(dict.clearAllTitle, dict.clearAllDesc, () => {
+        passwordHistory = [];
         saveHistoryToStorage();
-        renderHistory(); 
+        renderHistory();
         statGenerated.textContent = 0;
     });
 }
@@ -369,11 +592,16 @@ lengthInput.addEventListener('change', () => {
 generateBtn.addEventListener('click', () => {
     saveSettingsToStorage();
     generatePassword();
-    setTimeout(updateMainStrengthAndMetrics, 50);
+    updateMainStrengthAndMetrics();
 });
-copyBtn.addEventListener('click', () => copyDirect(passwordDisplay.textContent, copyBtn));
+copyBtn.addEventListener('click', () => {
+    if (passwordDisplay.dataset.state === 'generated') {
+        copyDirect(passwordDisplay.textContent, copyBtn);
+    }
+});
 
-// Inicializa ajustes, contador e historial en pantalla al cargar la página
+// Inicializa ajustes, idioma, contador e historial en pantalla al cargar la página
+passwordDisplay.dataset.state = 'initial';
 loadSettingsFromStorage();
 statGenerated.textContent = passwordHistory.length;
-renderHistory();
+applyLanguage();
