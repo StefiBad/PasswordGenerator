@@ -259,6 +259,7 @@ function applyLanguage() {
         auditHomo.textContent = `${lastGeneratedAnalysis.homoScore} ${dict.ptsSuffix}`;
         auditClassification.textContent = getClassificationLabel(lastGeneratedAnalysis.ratingKey);
         auditClassification.className = `audit-val ${lastGeneratedAnalysis.colorClass}`;
+        statCurrentStrength.textContent = `${lastGeneratedAnalysis.total}%`;
     } else {
         auditClassification.textContent = dict.classificationNone;
     }
@@ -450,14 +451,12 @@ strengthBar.className = 'strength-bar-gradient';
 strengthContainer.appendChild(strengthBar);
 resultContainer.parentNode.insertBefore(strengthContainer, resultContainer.nextSibling);
 
-// Actualiza barra central, panel de auditoría, fuerza e historial
-function updateMainStrengthAndMetrics() {
+// Refleja un análisis en el panel izquierdo de auditoría y en la barra central
+function applyAuditMetrics(analysis) {
     const dict = TRANSLATIONS[currentLang];
-    const state = passwordDisplay.dataset.state || 'initial';
-    const password = passwordDisplay.textContent;
+    lastGeneratedAnalysis = analysis;
 
-    if (state !== 'generated' || password === '') {
-        lastGeneratedAnalysis = null;
+    if (!analysis) {
         strengthBar.style.width = '0%';
         auditLen.textContent = `0 ${dict.ptsSuffix}`;
         auditDiv.textContent = `0 ${dict.ptsSuffix}`;
@@ -468,16 +467,27 @@ function updateMainStrengthAndMetrics() {
         return;
     }
 
-    const analysis = analyzePasswordExtended(password);
-    lastGeneratedAnalysis = analysis;
     strengthBar.style.width = analysis.total + '%';
-
     auditLen.textContent = `${analysis.lenScore} ${dict.ptsSuffix}`;
     auditDiv.textContent = `${analysis.divScore} ${dict.ptsSuffix}`;
     auditHomo.textContent = `${analysis.homoScore} ${dict.ptsSuffix}`;
     auditClassification.textContent = getClassificationLabel(analysis.ratingKey);
     auditClassification.className = `audit-val ${analysis.colorClass}`;
     statCurrentStrength.textContent = `${analysis.total}%`;
+}
+
+// Actualiza barra central, panel de auditoría, fuerza e historial
+function updateMainStrengthAndMetrics() {
+    const state = passwordDisplay.dataset.state || 'initial';
+    const password = passwordDisplay.textContent;
+
+    if (state !== 'generated' || password === '') {
+        applyAuditMetrics(null);
+        return;
+    }
+
+    const analysis = analyzePasswordExtended(password);
+    applyAuditMetrics(analysis);
 
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
         passwordHistory.unshift({ password, score: analysis.total, note: '' });
@@ -509,6 +519,8 @@ sandboxSaveBtn.addEventListener('click', () => {
     }
 
     const analysis = analyzePasswordExtended(value);
+    applyAuditMetrics(analysis);
+
     passwordHistory.unshift({ password: value, score: analysis.total, note: '' });
     if (expandedNoteIndex !== null) expandedNoteIndex += 1;
 
