@@ -86,6 +86,7 @@ const TRANSLATIONS = {
         sandboxSaveBtn: 'Guardar en historial',
         sandboxSaved: '✅ Guardada en historial',
         sandboxEmptyWarning: 'Escribe una contraseña primero',
+        sandboxMinLengthWarning: 'Mínimo 8 caracteres',
         tipsTitle: 'Recomendación',
         tipsDefault: 'Introduce caracteres en el campo de pruebas para evaluar su fortaleza en tiempo real.',
         tipsExcellent: '✨ ¡Perfecta! Cumple con todos los estándares criptográficos modernos.',
@@ -145,6 +146,7 @@ const TRANSLATIONS = {
         sandboxSaveBtn: 'Save to history',
         sandboxSaved: '✅ Saved to history',
         sandboxEmptyWarning: 'Type a password first',
+        sandboxMinLengthWarning: 'At least 8 characters',
         tipsTitle: 'Recommendation',
         tipsDefault: 'Type characters in the test field to evaluate its strength in real time.',
         tipsExcellent: '✨ Perfect! Meets modern cryptographic standards.',
@@ -161,6 +163,9 @@ const TRANSLATIONS = {
         clearAllDesc: 'All stored records will be permanently deleted.'
     }
 };
+
+const SANDBOX_MIN_LENGTH = 8;
+const SANDBOX_MAX_LENGTH = 30;
 
 let currentLang = loadLanguageFromStorage();
 let lastGeneratedAnalysis = null;
@@ -367,7 +372,7 @@ function switchTab(tabId) {
     if (typeof event !== 'undefined' && event && event.target) event.target.classList.add('active');
 }
 
-// Genera una contraseña aleatoria según la longitud y casillas marcadas
+// Genera una contraseña garantizando al menos un carácter por cada opción marcada
 function generatePassword() {
     const dict = TRANSLATIONS[currentLang];
     const length = normalizeLength(lengthInput.value);
@@ -410,7 +415,7 @@ function generatePassword() {
     passwordDisplay.textContent = passwordChars.join('');
 }
 
-// Evalúa la seguridad (longitud, diversidad, mezcla homogénea y secuencias comunes)
+// Evalúa la seguridad con heurísticas generales (sin listas de palabras)
 function analyzePasswordExtended(password) {
     const length = password.length;
     if (length === 0) {
@@ -553,14 +558,32 @@ function setSandboxButtonFeedback(message) {
     }, 1500);
 }
 
-sandboxInput.addEventListener('input', updateSandboxFeedback);
+function clampSandboxInputLength() {
+    sandboxInput.maxLength = SANDBOX_MAX_LENGTH;
+    if (sandboxInput.value.length > SANDBOX_MAX_LENGTH) {
+        sandboxInput.value = sandboxInput.value.slice(0, SANDBOX_MAX_LENGTH);
+    }
+}
 
-sandboxSaveBtn.addEventListener('click', () => {
+sandboxInput.addEventListener('input', () => {
+    clampSandboxInputLength();
+    updateSandboxFeedback();
+});
+
+sandboxSaveBtn.addEventListener('click', (event) => {
+    event.preventDefault();
+    clampSandboxInputLength();
+
     const dict = TRANSLATIONS[currentLang];
     const value = sandboxInput.value;
 
     if (!value || value.trim() === '') {
         setSandboxButtonFeedback(dict.sandboxEmptyWarning);
+        return;
+    }
+
+    if (value.length < SANDBOX_MIN_LENGTH) {
+        setSandboxButtonFeedback(dict.sandboxMinLengthWarning);
         return;
     }
 
@@ -777,6 +800,7 @@ copyBtn.addEventListener('click', () => {
 
 // Inicializa ajustes, idioma, contador e historial en pantalla al cargar la página
 passwordDisplay.dataset.state = 'initial';
+clampSandboxInputLength();
 loadSettingsFromStorage();
 statGenerated.textContent = passwordHistory.length;
 applyLanguage();
