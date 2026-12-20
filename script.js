@@ -373,26 +373,41 @@ function generatePassword() {
     const length = normalizeLength(lengthInput.value);
     lengthInput.value = length;
 
-    let allowedChars = '';
-    let password = '';
+    const selectedPools = [];
+    if (uppercaseCheck.checked) selectedPools.push(uppercaseChars);
+    if (lowercaseCheck.checked) selectedPools.push(lowercaseChars);
+    if (numbersCheck.checked) selectedPools.push(numberChars);
+    if (symbolsCheck.checked) selectedPools.push(symbolChars);
 
-    if (uppercaseCheck.checked) allowedChars += uppercaseChars;
-    if (lowercaseCheck.checked) allowedChars += lowercaseChars;
-    if (numbersCheck.checked) allowedChars += numberChars;
-    if (symbolsCheck.checked) allowedChars += symbolChars;
-
-    if (allowedChars === '') {
+    if (selectedPools.length === 0) {
         passwordDisplay.dataset.state = 'empty';
         passwordDisplay.textContent = dict.selectOption;
         return;
     }
 
-    for (let i = 0; i < length; i++) {
+    const allowedChars = selectedPools.join('');
+    const passwordChars = [];
+
+    // 1. Asegura al menos un carácter de cada categoría seleccionada
+    selectedPools.forEach(pool => {
+        const randomIndex = Math.floor(Math.random() * pool.length);
+        passwordChars.push(pool[randomIndex]);
+    });
+
+    // 2. Rellena el resto hasta alcanzar la longitud deseada
+    while (passwordChars.length < length) {
         const randomIndex = Math.floor(Math.random() * allowedChars.length);
-        password += allowedChars[randomIndex];
+        passwordChars.push(allowedChars[randomIndex]);
     }
+
+    // 3. Mezcla el resultado con Fisher-Yates para evitar posiciones fijas
+    for (let i = passwordChars.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [passwordChars[i], passwordChars[j]] = [passwordChars[j], passwordChars[i]];
+    }
+
     passwordDisplay.dataset.state = 'generated';
-    passwordDisplay.textContent = password;
+    passwordDisplay.textContent = passwordChars.join('');
 }
 
 // Evalúa la seguridad (longitud, diversidad, mezcla homogénea y secuencias comunes)
