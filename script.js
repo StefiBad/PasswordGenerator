@@ -67,6 +67,8 @@ const TRANSLATIONS = {
         clickToGenerate: 'Haz clic en Generar',
         selectOption: 'Selecciona una opción',
         copyTitle: 'Copiar al portapapeles',
+        noteItemTitle: 'Nota / Cuenta',
+        notePlaceholder: 'Ej.: correo principal, banco, GitHub...',
         copyItemTitle: 'Copiar',
         deleteItemTitle: 'Eliminar',
         lengthLabel: 'Longitud de caracteres (8-30):',
@@ -118,6 +120,8 @@ const TRANSLATIONS = {
         clickToGenerate: 'Click Generate',
         selectOption: 'Select an option',
         copyTitle: 'Copy to clipboard',
+        noteItemTitle: 'Note / Account',
+        notePlaceholder: 'E.g.: primary email, bank, GitHub...',
         copyItemTitle: 'Copy',
         deleteItemTitle: 'Delete',
         lengthLabel: 'Character length (8-30):',
@@ -148,6 +152,7 @@ const TRANSLATIONS = {
 let currentLang = loadLanguageFromStorage();
 let lastGeneratedAnalysis = null;
 let passwordHistory = loadHistoryFromStorage();
+let expandedNoteIndex = null;
 let pendingAction = null;
 
 function loadLanguageFromStorage() {
@@ -259,19 +264,24 @@ function toggleLanguage() {
     applyLanguage();
 }
 
-// Lee y valida el historial desde localStorage
+// Lee, normaliza y valida el historial desde localStorage
 function loadHistoryFromStorage() {
     try {
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map(item => ({
+            password: String(item.password ?? ''),
+            score: Number(item.score) || 0,
+            note: typeof item.note === 'string' ? item.note : ''
+        }));
     } catch {
         return [];
     }
 }
 
-// Guarda el array actual de contraseñas en localStorage
+// Guarda el array actual de contraseñas (incluidas sus notas) en localStorage
 function saveHistoryToStorage() {
     try {
         localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(passwordHistory));
@@ -461,7 +471,8 @@ function updateMainStrengthAndMetrics() {
     statCurrentStrength.textContent = `${analysis.total}%`;
 
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
-        passwordHistory.unshift({ password, score: analysis.total });
+        passwordHistory.unshift({ password, score: analysis.total, note: '' });
+        if (expandedNoteIndex !== null) expandedNoteIndex += 1;
         saveHistoryToStorage();
         renderHistory();
         statGenerated.textContent = passwordHistory.length;
@@ -470,11 +481,22 @@ function updateMainStrengthAndMetrics() {
 
 sandboxInput.addEventListener('input', updateSandboxFeedback);
 
-// Dibuja la lista de contraseñas guardadas en la pestaña Historial
+// Abre o cierra el cuadro editable de nota en la entrada indicada
+function toggleNotePanel(index) {
+    expandedNoteIndex = expandedNoteIndex === index ? null : index;
+    renderHistory();
+    if (expandedNoteIndex !== null) {
+        const textarea = historyContainer.querySelector(`textarea[data-note-index="${expandedNoteIndex}"]`);
+        if (textarea) textarea.focus();
+    }
+}
+
+// Dibuja la lista de contraseñas guardadas con botón y panel desplegable de notas
 function renderHistory() {
     const dict = TRANSLATIONS[currentLang];
 
     if (passwordHistory.length === 0) {
+        expandedNoteIndex = null;
         historyContainer.innerHTML = `<div class="empty-history">${dict.emptyHistory}</div>`;
         clearHistoryBtn.style.display = 'none';
         return;
@@ -486,6 +508,9 @@ function renderHistory() {
     passwordHistory.forEach((item, index) => {
         const historyItem = document.createElement('div');
         historyItem.className = 'history-item';
+
+        const row = document.createElement('div');
+        row.className = 'history-row';
 
         const info = document.createElement('div');
         info.className = 'history-info';
@@ -500,12 +525,21 @@ function renderHistory() {
         const pwdText = document.createElement('span');
         pwdText.className = 'pwd-text';
         pwdText.textContent = item.password;
-        pwdText.title = item.password;
+        pwdText.title = item.note ? `${item.password} — ${item.note}` : item.password;
 
         info.append(dot, pwdText);
 
         const actions = document.createElement('div');
         actions.className = 'history-actions';
+
+        const isOpen = expandedNoteIndex === index;
+        const noteBtn = document.createElement('button');
+        noteBtn.className = 'icon-btn';
+        if (item.note && item.note.trim() !== '') noteBtn.classList.add('has-note');
+        if (isOpen) noteBtn.classList.add('active-note');
+        noteBtn.textContent = '📝';
+        noteBtn.title = item.note ? `${dict.noteItemTitle}: ${item.note}` : dict.noteItemTitle;
+        noteBtn.addEventListener('click', () => toggleNotePanel(index));
 
         const copyActionBtn = document.createElement('button');
         copyActionBtn.className = 'icon-btn';
@@ -522,8 +556,32 @@ function renderHistory() {
         deleteBtn.style.filter = 'grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4)';
         deleteBtn.addEventListener('click', () => promptDeleteSingle(index));
 
-        actions.append(copyActionBtn, deleteBtn);
-        historyItem.append(info, actions);
+        actions.append(noteBtn, copyActionBtn, deleteBtn);
+        row.append(info, actions);
+        historyItem.appendChild(row);
+
+        if (isOpen) {
+            const notePanel = document.createElement('div');
+            notePanel.className = 'history-note-panel';
+
+            const textarea = document.createElement('textarea');
+            textarea.className = 'history-note-input';
+            textarea.dataset.noteIndex = String(index);
+            textarea.placeholder = dict.notePlaceholder;
+            textarea.value = item.note || '';
+            textarea.addEventListener('input', () => {
+                passwordHistory[index].note = textarea.value;
+                noteBtn.classList.toggle('has-note', textarea.value.trim() !== '');
+                noteBtn.title = textarea.value.trim()
+                    ? `${dict.noteItemTitle}: ${textarea.value.trim()}`
+                    : dict.noteItemTitle;
+                saveHistoryToStorage();
+            });
+
+            notePanel.appendChild(textarea);
+            historyItem.appendChild(notePanel);
+        }
+
         historyContainer.appendChild(historyItem);
     });
 }
@@ -562,6 +620,8 @@ function promptDeleteSingle(index) {
     const dict = TRANSLATIONS[currentLang];
     openModal(dict.deleteSingleTitle, dict.deleteSingleDesc, () => {
         passwordHistory.splice(index, 1);
+        if (expandedNoteIndex === index) expandedNoteIndex = null;
+        else if (expandedNoteIndex !== null && expandedNoteIndex > index) expandedNoteIndex -= 1;
         saveHistoryToStorage();
         renderHistory();
         statGenerated.textContent = passwordHistory.length;
@@ -573,6 +633,7 @@ function promptClearAll() {
     const dict = TRANSLATIONS[currentLang];
     openModal(dict.clearAllTitle, dict.clearAllDesc, () => {
         passwordHistory = [];
+        expandedNoteIndex = null;
         saveHistoryToStorage();
         renderHistory();
         statGenerated.textContent = 0;

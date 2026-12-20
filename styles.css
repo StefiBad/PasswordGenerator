@@ -183,10 +183,25 @@ h2 {
     display: flex;
     align-items: center;
     justify-content: center;
+    position: relative;
 }
 
 .icon-btn:hover { background-color: var(--bg-body); }
 .icon-btn:active { transform: scale(0.92); }
+.icon-btn.has-note::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #38bdf8;
+}
+.icon-btn.active-note {
+    background-color: rgba(2, 132, 199, 0.18);
+    outline: 1px solid #0284c7;
+}
 
 /* Controles de configuración (longitud y checkboxes personalizados) */
 .settings { display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px; }
@@ -286,6 +301,11 @@ h2 {
     border-radius: 8px;
     padding: 12px;
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.history-row {
+    display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
@@ -305,6 +325,30 @@ h2 {
     min-width: 0;
     font-variant-ligatures: none;
 }
+
+/* Cuadro de nota desplegable en posición uniforme para cada entrada */
+.history-note-panel {
+    border-top: 1px solid var(--border-color);
+    padding-top: 10px;
+}
+.history-note-input {
+    width: 100%;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-input);
+    border-radius: 6px;
+    color: var(--text-main);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    padding: 8px 10px;
+    resize: vertical;
+    min-height: 58px;
+    outline: none;
+}
+.history-note-input:focus {
+    border-color: #0284c7;
+}
+
 .empty-history { text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 40px 0; }
 
 /* Métricas de auditoría y colores de estado */
