@@ -290,6 +290,27 @@ h2 {
 
 .btn-large:hover { background-color: #0369a1; }
 
+.btn-secondary {
+    width: 100%;
+    background-color: transparent;
+    color: #38bdf8;
+    border: 1px solid #0284c7;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    margin-bottom: 4px;
+}
+
+.btn-secondary:hover {
+    background-color: rgba(2, 132, 199, 0.14);
+}
+
+.btn-secondary:active {
+    transform: scale(0.99);
+}
+
 /* Estilos de la lista de historial */
 .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .clear-all-btn { background: none; border: 1px solid #ef4444; color: #ef4444; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }

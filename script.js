@@ -19,6 +19,7 @@ const statGenerated = document.getElementById('stat-generated');
 const statCurrentStrength = document.getElementById('stat-current-strength');
 const sandboxInput = document.getElementById('sandbox-input');
 const sandboxBar = document.getElementById('sandbox-bar');
+const sandboxSaveBtn = document.getElementById('sandbox-save-btn');
 const tipsContainer = document.getElementById('tips-container');
 
 // Referencias al modal de confirmación
@@ -82,6 +83,9 @@ const TRANSLATIONS = {
         emptyHistory: 'No se han generado credenciales en esta sesión.',
         sandboxTitle: 'Probador Manual (Sandbox)',
         sandboxPlaceholder: 'Escribe una contraseña...',
+        sandboxSaveBtn: 'Guardar en historial',
+        sandboxSaved: '✅ Guardada en historial',
+        sandboxEmptyWarning: 'Escribe una contraseña primero',
         tipsTitle: 'Recomendación',
         tipsDefault: 'Introduce caracteres en el campo de pruebas para evaluar su fortaleza en tiempo real.',
         tipsExcellent: '✨ ¡Perfecta! Cumple con todos los estándares criptográficos modernos.',
@@ -135,6 +139,9 @@ const TRANSLATIONS = {
         emptyHistory: 'No credentials have been generated in this session.',
         sandboxTitle: 'Manual Tester (Sandbox)',
         sandboxPlaceholder: 'Type a password...',
+        sandboxSaveBtn: 'Save to history',
+        sandboxSaved: '✅ Saved to history',
+        sandboxEmptyWarning: 'Type a password first',
         tipsTitle: 'Recommendation',
         tipsDefault: 'Type characters in the test field to evaluate its strength in real time.',
         tipsExcellent: '✨ Perfect! Meets modern cryptographic standards.',
@@ -154,6 +161,7 @@ let lastGeneratedAnalysis = null;
 let passwordHistory = loadHistoryFromStorage();
 let expandedNoteIndex = null;
 let pendingAction = null;
+let sandboxFeedbackTimeout = null;
 
 function loadLanguageFromStorage() {
     try {
@@ -222,6 +230,7 @@ function applyLanguage() {
     document.getElementById('lang-text').textContent = dict.langCode;
 
     document.querySelectorAll('[data-i18n]').forEach(el => {
+        if (el.id === 'sandbox-save-btn' && sandboxFeedbackTimeout !== null) return;
         const key = el.getAttribute('data-i18n');
         if (dict[key] !== undefined) el.textContent = dict[key];
     });
@@ -479,7 +488,35 @@ function updateMainStrengthAndMetrics() {
     }
 }
 
+function setSandboxButtonFeedback(message) {
+    sandboxSaveBtn.textContent = message;
+    clearTimeout(sandboxFeedbackTimeout);
+    sandboxFeedbackTimeout = setTimeout(() => {
+        sandboxFeedbackTimeout = null;
+        sandboxSaveBtn.textContent = TRANSLATIONS[currentLang].sandboxSaveBtn;
+    }, 1500);
+}
+
 sandboxInput.addEventListener('input', updateSandboxFeedback);
+
+sandboxSaveBtn.addEventListener('click', () => {
+    const dict = TRANSLATIONS[currentLang];
+    const value = sandboxInput.value;
+
+    if (!value || value.trim() === '') {
+        setSandboxButtonFeedback(dict.sandboxEmptyWarning);
+        return;
+    }
+
+    const analysis = analyzePasswordExtended(value);
+    passwordHistory.unshift({ password: value, score: analysis.total, note: '' });
+    if (expandedNoteIndex !== null) expandedNoteIndex += 1;
+
+    saveHistoryToStorage();
+    renderHistory();
+    statGenerated.textContent = passwordHistory.length;
+    setSandboxButtonFeedback(dict.sandboxSaved);
+});
 
 // Abre o cierra el cuadro editable de nota en la entrada indicada
 function toggleNotePanel(index) {
