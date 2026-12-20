@@ -402,19 +402,27 @@ function analyzePasswordExtended(password) {
         return { total: 0, lenScore: 0, divScore: 0, homoScore: 0, ratingKey: 'empty', colorClass: 'danger', hexColor: '#ef4444' };
     }
 
-    const lowerPassword = password.toLowerCase();
-    const commonSequences = ['1234', 'abcd', 'qwerty', 'asdf', 'zxcv', 'password', 'contraseña'];
-    const hasPatternRisk = commonSequences.some(seq => lowerPassword.includes(seq)) || /(.)\1\1\1/.test(lowerPassword);
+    const spaceCount = (password.match(/\s/g) || []).length;
+    const words = password.trim().split(/\s+/).filter(Boolean);
+    const hasSentenceStructure = spaceCount >= 2 && words.length >= 3;
+    const sentenceCaseMatches = (password.match(/(?:^|\s)[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñ]{2,}/g) || []).length;
+    const looksLikePhrase = hasSentenceStructure || (spaceCount >= 1 && sentenceCaseMatches >= 2);
 
+    const uniqueCharsCount = new Set(password).size;
+    const uniqueRatio = uniqueCharsCount / length;
+    const hasLongRun = /(.)\1\1\1/.test(password);
+
+    // Longitud: hasta 40 pts
     let lenScore = 0;
     if (length >= 8 && length <= 11) lenScore = 15;
     else if (length >= 12 && length <= 15) lenScore = 30;
     else if (length > 15) lenScore = 40;
 
-    const hasUpper = /[A-Z]/.test(password);
-    const hasLower = /[a-z]/.test(password);
+    // Diversidad de tipos de caracteres: hasta 40 pts
+    const hasUpper = /[A-ZÁÉÍÓÚÜÑ]/.test(password);
+    const hasLower = /[a-záéíóúüñ]/.test(password);
     const hasNum = /[0-9]/.test(password);
-    const hasSym = /[^A-Za-z0-9]/.test(password);
+    const hasSym = /[^A-Za-z0-9\s]/.test(password);
 
     const typesCount = [hasUpper, hasLower, hasNum, hasSym].filter(Boolean).length;
     let divScore = 0;
@@ -423,20 +431,32 @@ function analyzePasswordExtended(password) {
     else if (typesCount === 3) divScore = 32;
     else if (typesCount === 4) divScore = 40;
 
+    // Mezcla homogénea entre mitades: hasta 20 pts
     const halfIndex = Math.ceil(length / 2);
     const firstHalf = password.substring(0, halfIndex);
     const secondHalf = password.substring(halfIndex);
 
-    const firstHalfTypes = [/[A-Z]/.test(firstHalf), /[a-z]/.test(firstHalf), /[0-9]/.test(firstHalf), /[^A-Za-z0-9]/.test(firstHalf)].filter(Boolean).length;
-    const secondHalfTypes = [/[A-Z]/.test(secondHalf), /[a-z]/.test(secondHalf), /[0-9]/.test(secondHalf), /[^A-Za-z0-9]/.test(secondHalf)].filter(Boolean).length;
+    const firstHalfTypes = [/[A-ZÁÉÍÓÚÜÑ]/.test(firstHalf), /[a-záéíóúüñ]/.test(firstHalf), /[0-9]/.test(firstHalf), /[^A-Za-z0-9\s]/.test(firstHalf)].filter(Boolean).length;
+    const secondHalfTypes = [/[A-ZÁÉÍÓÚÜÑ]/.test(secondHalf), /[a-záéíóúüñ]/.test(secondHalf), /[0-9]/.test(secondHalf), /[^A-Za-z0-9\s]/.test(secondHalf)].filter(Boolean).length;
 
     let homoScore = 0;
     if (length >= 10 && firstHalfTypes >= 2 && secondHalfTypes >= 2) homoScore = 20;
     else if (length >= 8 && (firstHalfTypes >= 1 && secondHalfTypes >= 1) && typesCount >= 2) homoScore = 10;
 
     let total = lenScore + divScore + homoScore;
-    if (hasPatternRisk) total = Math.max(total - 35, 10);
-    total = Math.min(total, 100);
+
+    // Penalizaciones estructurales generales
+    if (hasLongRun) total -= 30;
+    if (uniqueRatio < 0.55) total -= 20;
+    else if (uniqueRatio < 0.7) total -= 10;
+
+    if (looksLikePhrase) total -= 35;
+    else if (spaceCount > 0) total -= 12;
+
+    // Sin dígitos ni símbolos, no debería alcanzar calificación "Excelente"
+    if (!hasNum && !hasSym) total = Math.min(total, 72);
+
+    total = Math.max(Math.min(total, 100), length > 0 ? 10 : 0);
 
     let ratingKey = 'danger';
     let colorClass = 'danger';
