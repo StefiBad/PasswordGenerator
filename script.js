@@ -34,8 +34,9 @@ const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
 const numberChars = '0123456789';
 const symbolChars = '!@#$%^&*()_+~`|}{[]:;?><,./-=';
 
-// Clave de almacenamiento local para conservar el historial entre recargas
+// Claves de almacenamiento local para historial y preferencias del generador
 const HISTORY_STORAGE_KEY = 'passwordGenerator_history_v1';
+const SETTINGS_STORAGE_KEY = 'passwordGenerator_settings_v1';
 
 // Estado inicial: recupera el historial guardado en localStorage
 let passwordHistory = loadHistoryFromStorage();
@@ -57,6 +58,48 @@ function loadHistoryFromStorage() {
 function saveHistoryToStorage() {
     try {
         localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(passwordHistory));
+    } catch {
+        // Ignorar si el almacenamiento está lleno o bloqueado
+    }
+}
+
+// Normaliza la longitud dentro del rango permitido (8-30)
+function normalizeLength(value) {
+    const num = parseInt(value, 10);
+    if (isNaN(num) || num < 8) return 8;
+    if (num > 30) return 30;
+    return num;
+}
+
+// Recupera y aplica los ajustes guardados (longitud y checkboxes)
+function loadSettingsFromStorage() {
+    try {
+        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (!raw) return;
+        const settings = JSON.parse(raw);
+        if (!settings || typeof settings !== 'object') return;
+
+        if (settings.length !== undefined) lengthInput.value = normalizeLength(settings.length);
+        if (typeof settings.uppercase === 'boolean') uppercaseCheck.checked = settings.uppercase;
+        if (typeof settings.lowercase === 'boolean') lowercaseCheck.checked = settings.lowercase;
+        if (typeof settings.numbers === 'boolean') numbersCheck.checked = settings.numbers;
+        if (typeof settings.symbols === 'boolean') symbolsCheck.checked = settings.symbols;
+    } catch {
+        // Ignorar si los datos guardados están corruptos
+    }
+}
+
+// Guarda la configuración actual del generador en localStorage
+function saveSettingsToStorage() {
+    try {
+        const settings = {
+            length: normalizeLength(lengthInput.value),
+            uppercase: uppercaseCheck.checked,
+            lowercase: lowercaseCheck.checked,
+            numbers: numbersCheck.checked,
+            symbols: symbolsCheck.checked
+        };
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
         // Ignorar si el almacenamiento está lleno o bloqueado
     }
@@ -89,9 +132,8 @@ function switchTab(tabId) {
 
 // Genera una contraseña aleatoria según la longitud y casillas marcadas
 function generatePassword() {
-    let length = parseInt(lengthInput.value);
-    if (isNaN(length) || length < 8) { length = 8; lengthInput.value = 8; }
-    else if (length > 30) { length = 30; lengthInput.value = 30; }
+    const length = normalizeLength(lengthInput.value);
+    lengthInput.value = length;
 
     let allowedChars = '';
     let password = '';
@@ -224,24 +266,51 @@ function renderHistory() {
         clearHistoryBtn.style.display = 'none';
         return;
     }
+
     clearHistoryBtn.style.display = 'block';
     historyContainer.innerHTML = '';
 
     passwordHistory.forEach((item, index) => {
         const historyItem = document.createElement('div');
         historyItem.className = 'history-item';
-        let dotColor = item.score > 78 ? '#10b981' : (item.score > 35 ? '#eab308' : '#ef4444');
 
-        historyItem.innerHTML = `
-            <div class="history-info">
-                <div class="status-dot" style="background-color: ${dotColor};"></div>
-                <span class="pwd-text">${item.password}</span>
-            </div>
-            <div class="history-actions">
-                <button class="icon-btn" onclick="copyDirect('${item.password}', this)">📋</button>
-                <button class="icon-btn" onclick="promptDeleteSingle(${index})" style="filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4);">🗑️</button>
-            </div>
-        `;
+        const info = document.createElement('div');
+        info.className = 'history-info';
+
+        const dot = document.createElement('div');
+        dot.className = 'status-dot';
+        let dotColor = '#ef4444';
+        if (item.score > 35 && item.score <= 78) dotColor = '#eab308';
+        if (item.score > 78) dotColor = '#10b981';
+        dot.style.backgroundColor = dotColor;
+
+        const pwdText = document.createElement('span');
+        pwdText.className = 'pwd-text';
+        pwdText.textContent = item.password; // Seguro ante <, >, " y '
+        pwdText.title = item.password;
+
+        info.append(dot, pwdText);
+
+        const actions = document.createElement('div');
+        actions.className = 'history-actions';
+
+        const copyActionBtn = document.createElement('button');
+        copyActionBtn.className = 'icon-btn';
+        copyActionBtn.textContent = '📋';
+        copyActionBtn.title = 'Copiar';
+        copyActionBtn.addEventListener('click', () => {
+            copyDirect(passwordHistory[index].password, copyActionBtn);
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'icon-btn';
+        deleteBtn.textContent = '🗑️';
+        deleteBtn.title = 'Eliminar';
+        deleteBtn.style.filter = 'grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4)';
+        deleteBtn.addEventListener('click', () => promptDeleteSingle(index));
+
+        actions.append(copyActionBtn, deleteBtn);
+        historyItem.append(info, actions);
         historyContainer.appendChild(historyItem);
     });
 }
@@ -287,10 +356,24 @@ function promptClearAll() {
     });
 }
 
+// Guarda automáticamente cualquier cambio en los ajustes del generador
+[uppercaseCheck, lowercaseCheck, numbersCheck, symbolsCheck].forEach(checkbox => {
+    checkbox.addEventListener('change', saveSettingsToStorage);
+});
+lengthInput.addEventListener('change', () => {
+    lengthInput.value = normalizeLength(lengthInput.value);
+    saveSettingsToStorage();
+});
+
 // Eventos principales de los botones Generar y Copiar
-generateBtn.addEventListener('click', () => { generatePassword(); setTimeout(updateMainStrengthAndMetrics, 50); });
+generateBtn.addEventListener('click', () => {
+    saveSettingsToStorage();
+    generatePassword();
+    setTimeout(updateMainStrengthAndMetrics, 50);
+});
 copyBtn.addEventListener('click', () => copyDirect(passwordDisplay.textContent, copyBtn));
 
-// Inicializa contador e historial en pantalla al cargar la página
+// Inicializa ajustes, contador e historial en pantalla al cargar la página
+loadSettingsFromStorage();
 statGenerated.textContent = passwordHistory.length;
 renderHistory();
