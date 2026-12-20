@@ -93,6 +93,9 @@ const TRANSLATIONS = {
         modalConfirmTitle: 'Confirmación',
         modalClose: 'Cerrar',
         modalConfirm: 'Confirmar',
+        duplicateTitle: 'Contraseña ya en el historial',
+        duplicateDesc: 'Esta contraseña ya aparece registrada. ¿Quieres guardarla repetida de todos modos?',
+        duplicateConfirm: 'Guardar repetida',
         deleteSingleTitle: '¿Eliminar credencial?',
         deleteSingleDesc: 'Esta contraseña será removida permanentemente del historial.',
         clearAllTitle: '¿Vaciar todo el historial?',
@@ -149,6 +152,9 @@ const TRANSLATIONS = {
         modalConfirmTitle: 'Confirmation',
         modalClose: 'Close',
         modalConfirm: 'Confirm',
+        duplicateTitle: 'Password already in history',
+        duplicateDesc: 'This password is already in your history. Do you want to save a duplicate anyway?',
+        duplicateConfirm: 'Save duplicate',
         deleteSingleTitle: 'Delete credential?',
         deleteSingleDesc: 'This password will be permanently removed from history.',
         clearAllTitle: 'Clear entire history?',
@@ -476,6 +482,15 @@ function applyAuditMetrics(analysis) {
     statCurrentStrength.textContent = `${analysis.total}%`;
 }
 
+// Inserta una contraseña al inicio del historial, actualiza índices de notas y persiste
+function insertHistoryEntry(password, score) {
+    passwordHistory.unshift({ password, score, note: '' });
+    if (expandedNoteIndex !== null) expandedNoteIndex += 1;
+    saveHistoryToStorage();
+    renderHistory();
+    statGenerated.textContent = passwordHistory.length;
+}
+
 // Actualiza barra central, panel de auditoría, fuerza e historial
 function updateMainStrengthAndMetrics() {
     const state = passwordDisplay.dataset.state || 'initial';
@@ -490,11 +505,7 @@ function updateMainStrengthAndMetrics() {
     applyAuditMetrics(analysis);
 
     if (passwordHistory.length === 0 || passwordHistory[0].password !== password) {
-        passwordHistory.unshift({ password, score: analysis.total, note: '' });
-        if (expandedNoteIndex !== null) expandedNoteIndex += 1;
-        saveHistoryToStorage();
-        renderHistory();
-        statGenerated.textContent = passwordHistory.length;
+        insertHistoryEntry(password, analysis.total);
     }
 }
 
@@ -521,12 +532,20 @@ sandboxSaveBtn.addEventListener('click', () => {
     const analysis = analyzePasswordExtended(value);
     applyAuditMetrics(analysis);
 
-    passwordHistory.unshift({ password: value, score: analysis.total, note: '' });
-    if (expandedNoteIndex !== null) expandedNoteIndex += 1;
+    const alreadyExists = passwordHistory.some(item => item.password === value);
+    if (alreadyExists) {
+        openModal(dict.duplicateTitle, dict.duplicateDesc, () => {
+            insertHistoryEntry(value, analysis.total);
+            setSandboxButtonFeedback(dict.sandboxSaved);
+        }, {
+            confirmLabel: dict.duplicateConfirm,
+            confirmColor: '#0284c7',
+            previewText: value
+        });
+        return;
+    }
 
-    saveHistoryToStorage();
-    renderHistory();
-    statGenerated.textContent = passwordHistory.length;
+    insertHistoryEntry(value, analysis.total);
     setSandboxButtonFeedback(dict.sandboxSaved);
 });
 
@@ -645,10 +664,21 @@ function copyDirect(text, btn) {
 }
 
 // Funciones de apertura y cierre del modal de confirmación
-function openModal(title, description, onConfirm) {
+function openModal(title, description, onConfirm, options = {}) {
+    const dict = TRANSLATIONS[currentLang];
     modalTitle.textContent = title;
     modalDesc.textContent = description;
     modalCustomContent.innerHTML = '';
+
+    if (options.previewText !== undefined) {
+        const preview = document.createElement('div');
+        preview.style.cssText = 'margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border-color); font-family: "SF Mono", Consolas, monospace; font-size: 0.9rem; color: #38bdf8; word-break: break-all;';
+        preview.textContent = options.previewText;
+        modalCustomContent.appendChild(preview);
+    }
+
+    modalConfirmAction.textContent = options.confirmLabel || dict.modalConfirm;
+    modalConfirmAction.style.backgroundColor = options.confirmColor || '#ef4444';
     modalConfirmAction.style.display = 'inline-block';
     globalModal.classList.add('active');
     pendingAction = onConfirm;
